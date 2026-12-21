@@ -190,7 +190,7 @@ The PC has to be on and logged in. For 24/7 uptime, run it on an always-on machi
 | `/signals list` | Who is flagged right now |
 | `/signals sweep` | Apply your actions to everyone flagged right now |
 | `/signals check user` | The raw fields the bot sees for one member |
-| `/signals action signal action [length]` | Set what happens for a signal. Length is for Timeout (max 28d) and Ban for a time (max 365d): `30m`, `12h`, `3d`, `2w`, `1d12h` |
+| `/signals action signal action [length]` | Set what happens for a signal. **Action** is one of: *Ignore*, *Log only*, *Timeout*, *Kick*, *Ban for a time*, *Ban forever* (permanent: never lifted). **Length** is only for *Timeout* (max 28d) and *Ban for a time* (max 365d): `30m`, `12h`, `3d`, `2w`, `1d12h` |
 | `/signals deletehistory length` | How much of their recent messages a ban deletes (`0` to `7d`) |
 | `/signals dryrun enabled` | On: only report what it would do |
 | `/signals logchannel [channel]` | Where to post what it did |
