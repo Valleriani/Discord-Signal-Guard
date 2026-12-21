@@ -1,0 +1,86 @@
+# Signal Guard
+
+A small Discord bot that watches for the two spam signals Discord shows on the
+Members page and does what you choose with each one: ignore, log, timeout, kick,
+ban for a time, or ban forever.
+
+| Signal | Where the bot reads it |
+|---|---|
+| Unusual DM activity | `unusual_dm_activity_until` on the member (active while in the future) |
+| Flagged as spammer | bit `1 << 20` of `user.public_flags` |
+
+Neither field is in Discord's official API docs. Run `/signals check` on someone
+the Members page shows as flagged to confirm the bot really receives them.
+
+## Setup
+
+1. Go to https://discord.com/developers/applications → **New Application** → **Bot**.
+   - Copy the token.
+   - Turn on **Server Members Intent** (Privileged Gateway Intents).
+2. Invite the bot. Replace `CLIENT_ID` with the Application ID:
+   ```
+   https://discord.com/oauth2/authorize?client_id=CLIENT_ID&scope=bot+applications.commands&permissions=1099511630854
+   ```
+   This grants View Channels, Send Messages, Kick, Ban and Timeout (Moderate Members).
+3. In Server Settings → Roles, drag the bot's role **above** the roles of the people it should act on.
+4. Copy `.env.example` to `.env` and put the token in it.
+5. `npm install`, then `npm start` (Node 20.6 or newer) to try it in a window.
+
+## Keep it running
+
+| Script | What it does |
+|---|---|
+| `start-bot.ps1` | Runs the bot and restarts it 15 s after any crash. Logs to `logs\bot.log`. |
+| `install-autostart.ps1` | Starts it hidden every time you log in to Windows, and right now. Run once. |
+| `stop-bot.ps1` | Stops the restart loop and the bot. |
+| `uninstall-autostart.ps1` | Stops it and removes start-at-login. |
+
+Watch the log: `Get-Content logs\bot.log -Wait -Tail 30`
+
+Only one copy can run at a time. A second one exits at once and says so.
+It won't keep restarting when the problem needs you (bad token, missing intent).
+The PC has to be on and logged in. For 24/7 uptime, run it on an always-on machine or host.
+
+## Commands (need Manage Server)
+
+| Command | What it does |
+|---|---|
+| `/signals list` | Who is flagged right now |
+| `/signals sweep` | Apply your actions to everyone flagged right now |
+| `/signals check user` | The raw fields the bot sees for one member |
+| `/signals action signal action [length]` | Set what happens for a signal. Length is for Timeout (max 28d) and Ban for a time (max 365d): `30m`, `12h`, `3d`, `2w`, `1d12h` |
+| `/signals deletehistory length` | How much of their recent messages a ban deletes (`0` to `7d`) |
+| `/signals dryrun enabled` | On: only report what it would do |
+| `/signals logchannel [channel]` | Where to post what it did |
+| `/signals autoscan minutes` | How often to check the whole list (0 = off) |
+| `/signals whitelist user mode` | Never act on this member |
+| `/signals config` | Show settings |
+
+## How it decides
+
+- It checks on join, on member update, right away when Discord reports DM spam in the server, and in a full member-list scan every N minutes (5 by default).
+- Each log line ends with what caught it (`join`, `member update`, `Discord DM-spam alert`, `auto-scan`), so you can see which of these Discord actually sends.
+- If someone has both signals, the stronger action wins (ban > ban for a time > kick > timeout > log). If both chose the same timed action, the longer length wins.
+- It never acts on bots, the owner, whitelisted members, or anyone with Manage Server.
+- The auto-scan handles each member once per signal and action, so it doesn't spam the log. `/signals sweep` always runs again.
+- Temp bans are kept in `data/tempbans.json` and lifted within a minute of expiring, including after a restart.
+
+**Starts safe:** both signals are set to *Log only*, and dry run is on. Nothing is kicked or banned until you change both.
+
+Settings live in `data/config.json`, per server. One copy of the bot watches every server it is in, each with its own settings.
+
+## Big servers
+
+Built for servers with tens of thousands of members (the tests page through a simulated server):
+
+- **Memory stays flat.** The member list is read 1,000 at a time and each page is dropped after it is checked. discord.js's member and user caches are capped at 200, so member-update events never pile up.
+- **Scans don't overlap.** One sweep per server at a time; an auto-scan, a DM-spam alert and `/signals sweep` can't stack. A 56k server is 57 requests, roughly a minute.
+- **Raids don't flood the log channel.** Log lines are batched every 2 s into as few messages as fit.
+- **Crash-safe files.** Settings and temp bans are written to a temp file and swapped in. A damaged file is set aside (`*.broken-<time>`) and the bot keeps running.
+- **Rate limits** longer than 5 s are written to the log so you can see them.
+
+## Tests
+
+```
+npm test
+```

@@ -1,0 +1,17 @@
+{
+  "name": "signal-guard",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Discord bot that acts on members Discord flags for unusual DM activity or as spammers",
+  "scripts": {
+    "start": "node --env-file=.env src/index.js",
+    "test": "node --test \"test/**/*.test.js\""
+  },
+  "engines": {
+    "node": ">=20.6"
+  },
+  "dependencies": {
+    "discord.js": "^14.16.0"
+  }
+}
