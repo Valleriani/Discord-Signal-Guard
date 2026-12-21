@@ -8,7 +8,7 @@ Set-Location -LiteralPath $PSScriptRoot
 
 $logDir = Join-Path $PSScriptRoot 'logs'
 $log = Join-Path $logDir 'bot.log'
-$entry = Join-Path $PSScriptRoot 'src\index.js'
+$entry = Join-Path $PSScriptRoot 'src\start.js'
 $DontRestart = 78
 $MaxLogBytes = 10MB
 

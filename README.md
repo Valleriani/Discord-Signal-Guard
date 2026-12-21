@@ -122,7 +122,7 @@ Wants=network-online.target
 [Service]
 User=youruser
 WorkingDirectory=/home/youruser/Discord-Signal-Guard
-ExecStart=/usr/bin/node src/index.js
+ExecStart=/usr/bin/node src/start.js
 Restart=on-failure
 RestartSec=15
 # 78 = bad token, missing intent or already running: restarting won't help

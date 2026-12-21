@@ -3,7 +3,7 @@
 
 $taskName = 'Signal Guard Bot'
 $loop = Join-Path $PSScriptRoot 'start-bot.ps1'
-$entry = Join-Path $PSScriptRoot 'src\index.js'
+$entry = Join-Path $PSScriptRoot 'src\'  # matches src\start.js and runs of the older src\index.js
 
 if (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) {
     Stop-ScheduledTask -TaskName $taskName
