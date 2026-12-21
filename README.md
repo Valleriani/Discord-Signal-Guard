@@ -14,38 +14,44 @@ the Members page shows as flagged to confirm the bot really receives them.
 
 ## Install
 
-It takes about 10 minutes. You need a PC or server that stays on (the bot runs
-while it's on), and Manage Server on the Discord server. The steps below are
-for Windows; for Linux, see [On Linux instead](#on-linux-instead).
+It takes about 10 minutes. You need a machine that stays on (the bot runs while
+it's on) and Manage Server on the Discord server. These steps are for Linux;
+for Windows, see [On Windows instead](#on-windows-instead).
 
 ### 1. Install Node.js
 
-Download the **LTS** version from https://nodejs.org and install it with the
-default options. To check, open a **new** PowerShell window and run:
+You need Node.js **20.6 or newer**. Check what you have:
 
-```powershell
+```sh
 node --version
 ```
 
-It should print `v20.6.0` or higher.
+Many distros ship an older one. On Debian or Ubuntu, this installs the current LTS from NodeSource:
+
+```sh
+curl -fsSL https://deb.nodesource.com/setup_lts.x | sudo -E bash -
+sudo apt-get install -y nodejs
+```
+
+For other distros, see https://nodejs.org/en/download.
 
 ### 2. Get Signal Guard
 
-Either click **Code → Download ZIP** at the top of this page and extract it
-somewhere, such as `Desktop\Signal Guard Bot`, or use git:
-
-```powershell
-git clone https://github.com/Valleriani/Discord-Signal-Guard.git "$env:USERPROFILE\Desktop\Signal Guard Bot"
+```sh
+git clone https://github.com/Valleriani/Discord-Signal-Guard.git ~/Discord-Signal-Guard
+cd ~/Discord-Signal-Guard
 ```
+
+Or click **Code → Download ZIP** at the top of this page and unzip it.
 
 ### 3. Create the bot in Discord
 
 1. Go to https://discord.com/developers/applications and click **New Application**. Give it a name, such as "Signal Guard".
-2. **General Information**: copy the **Application ID** (you need it in step 4). You can set `assets\icon.png` as the App Icon here.
+2. **General Information**: copy the **Application ID** (you need it in step 4). You can set `assets/icon.png` as the App Icon here.
 3. **Bot**:
    - Click **Reset Token** and copy the token. Keep it private: anyone with it controls your bot.
    - Under **Privileged Gateway Intents**, turn on **Server Members Intent** and **Message Content Intent**, then **Save Changes**.
-   - You can upload `assets\icon.png` as the bot's avatar here.
+   - You can upload `assets/icon.png` as the bot's avatar here.
 
 ### 4. Invite it to your server
 
@@ -63,30 +69,29 @@ act on anyone with a role higher than its own.
 
 ### 5. Add your token
 
-In the Signal Guard folder, copy `.env.example` to a new file named `.env`,
-open it in Notepad, and paste your token after the `=`:
+```sh
+cp .env.example .env
+nano .env
+chmod 600 .env
+```
+
+Put your token after the `=`, with no quotes or spaces:
 
 ```
 DISCORD_TOKEN=your-token-here
 ```
 
-No quotes, no spaces. Never share or upload this file (it is already left out of git).
+Never share or upload this file (it is already left out of git).
 
-### 6. Install and start it
+### 6. Install and try it
 
-Open PowerShell in the folder: in File Explorer, click the address bar, type
-`powershell` and press Enter. Then:
-
-```powershell
+```sh
 npm install
-```
-
-```powershell
 npm start
 ```
 
 It's working when you see `Logged in as ...` and `/signals registered`.
-Press **Ctrl+C** to stop it.
+Press **Ctrl+C** to stop it, then go on to step 8 to keep it running.
 
 ### 7. Try it safely
 
@@ -95,80 +100,100 @@ It starts in dry run with every signal on *Log only*, so it won't touch anyone y
 1. `/signals logchannel channel:#mod-log` and `/signals deletedlog channel:#deleted-log` to set where it posts.
 2. `/signals list` to see who's flagged right now.
 3. `/signals check user:@someone` on a member the Members page shows as flagged, to confirm the bot can see the flag.
-4. `/signals action` to choose what happens for each signal, for example `signal:Flagged as spammer action:Ban for a time length:7d`.
+4. Choose what happens for **each** signal (see [Each signal on its own](#each-signal-on-its-own)).
 5. `/signals sweep` to see what it *would* do.
 6. When you're happy with that, `/signals dryrun enabled:False`.
 
-### 8. Keep it running (optional)
+### 8. Keep it running (systemd)
 
-Stop the `npm start` window first (Ctrl+C). Then run this once to start it
-hidden whenever you log in to Windows, with automatic restarts:
+systemd starts the bot at boot and restarts it 15 s after a crash. It doesn't
+restart when the problem needs you (bad token, missing intent, or a copy already
+running), so it won't loop forever.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\install-autostart.ps1
+Create `/etc/systemd/system/signal-guard.service` (`sudo nano /etc/systemd/system/signal-guard.service`).
+Change `User` and the folder to yours, and use the path that `which node` prints:
+
+```ini
+[Unit]
+Description=Signal Guard Discord bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=youruser
+WorkingDirectory=/home/youruser/Discord-Signal-Guard
+ExecStart=/usr/bin/node --env-file=.env src/index.js
+Restart=on-failure
+RestartSec=15
+# 78 = bad token, missing intent or already running: restarting won't help
+RestartPreventExitStatus=78
+
+[Install]
+WantedBy=multi-user.target
 ```
 
-### On Linux instead
+Then start it, and have it start at boot:
 
-The bot itself runs the same on Linux. Only the `.ps1` scripts are Windows-only;
-on Linux, systemd does their job (start at boot, restart after a crash).
+```sh
+sudo systemctl daemon-reload
+sudo systemctl enable --now signal-guard
+```
 
-1. Install Node.js 20.6 or newer. Many distros ship an older one, so check
-   `node --version`; if it's too old, use https://nodejs.org/en/download (for
-   example the NodeSource or nvm instructions there).
-2. Do steps 2 to 5 above (`git clone` and `cp .env.example .env`, then edit `.env`).
-3. In the folder, run `npm install`, then `npm start` once to check it logs in. Stop it with Ctrl+C.
-4. Create `/etc/systemd/system/signal-guard.service`. Change `User` and the two paths to yours, and use the path `which node` prints:
-
-   ```ini
-   [Unit]
-   Description=Signal Guard Discord bot
-   After=network-online.target
-   Wants=network-online.target
-
-   [Service]
-   User=youruser
-   WorkingDirectory=/home/youruser/Discord-Signal-Guard
-   ExecStart=/usr/bin/node --env-file=.env src/index.js
-   Restart=on-failure
-   RestartSec=15
-   # 78 = bad token, missing intent or already running: restarting won't help
-   RestartPreventExitStatus=78
-
-   [Install]
-   WantedBy=multi-user.target
-   ```
-
-5. Start it, and have it start at boot:
-
-   ```sh
-   sudo systemctl daemon-reload
-   sudo systemctl enable --now signal-guard
-   ```
-
-6. Watch the log with `journalctl -u signal-guard -f`. Stop it with
-   `sudo systemctl stop signal-guard`. Update with `git pull`, `npm install`,
-   then `sudo systemctl restart signal-guard`.
+| To | Run |
+|---|---|
+| Watch the log | `journalctl -u signal-guard -f` |
+| See if it's running | `systemctl status signal-guard` |
+| Stop it | `sudo systemctl stop signal-guard` |
+| Restart it | `sudo systemctl restart signal-guard` |
+| Turn off start-at-boot | `sudo systemctl disable --now signal-guard` |
 
 ### Updating
 
-Stop the bot (`.\stop-bot.ps1`), then either download the ZIP again and copy it
-over the old folder (keep your `.env` and `data` folder), or run `git pull`.
-Run `npm install` again, then start it.
+```sh
+cd ~/Discord-Signal-Guard
+git pull
+npm install
+sudo systemctl restart signal-guard
+```
+
+Your `.env` and `data/` folder (settings, temp bans, deleted messages) are kept.
 
 ### If it won't start
 
+Read the log first: `journalctl -u signal-guard -n 50`.
+
 | Message | Fix |
 |---|---|
-| `'npm' is not recognized` | Install Node.js (step 1), then open a **new** PowerShell window. |
+| `node: bad option: --env-file` | Node is older than 20.6. Update it (step 1). |
 | `An invalid token was provided` | Check `.env`: `DISCORD_TOKEN=` followed by the token, nothing else. Reset the token if unsure. |
 | `Used disallowed intents` | Turn on both intents in step 3 and save. |
-| `already running` | Another copy is running. Run `.\stop-bot.ps1` first. |
+| `already running` | Another copy is running. Stop it (`sudo systemctl stop signal-guard`, or Ctrl+C in the other terminal). |
 | `/signals` doesn't show up | Re-invite with the link in step 4 (it needs the `applications.commands` scope), then restart Discord. |
 | `skipped: the bot can't ...` in the log | Move the bot's role higher (step 4). |
-| Running scripts is disabled | Use `powershell -ExecutionPolicy Bypass -File .\script.ps1`, as in step 8. |
 
-## Scripts
+## On Windows instead
+
+Steps 3, 4 and 7 above are the same on Windows. The rest:
+
+1. **Node.js**: download the **LTS** installer from https://nodejs.org and install it with the default options. Then open a **new** PowerShell window and check that `node --version` prints `v20.6.0` or higher.
+2. **Get it**: click **Code → Download ZIP** and extract it, for example to `Desktop\Signal Guard Bot`. Or run:
+   ```powershell
+   git clone https://github.com/Valleriani/Discord-Signal-Guard.git "$env:USERPROFILE\Desktop\Signal Guard Bot"
+   ```
+3. **Create the bot and invite it**: steps 3 and 4 above.
+4. **Token**: copy `.env.example` to a new file named `.env`, open it in Notepad, and put your token after `DISCORD_TOKEN=`.
+5. **Install and try it**: open PowerShell in the folder (in File Explorer, click the address bar, type `powershell` and press Enter), then run:
+   ```powershell
+   npm install
+   ```
+   ```powershell
+   npm start
+   ```
+   Then do step 7 above, and press **Ctrl+C** when done.
+6. **Keep it running**: run this once. It starts the bot hidden every time you log in to Windows, restarts it after a crash, and starts it right now:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\install-autostart.ps1
+   ```
 
 | Script | What it does |
 |---|---|
@@ -177,11 +202,18 @@ Run `npm install` again, then start it.
 | `stop-bot.ps1` | Stops the restart loop and the bot. |
 | `uninstall-autostart.ps1` | Stops it and removes start-at-login. |
 
-Watch the log: `Get-Content logs\bot.log -Wait -Tail 30`
+Watch the log with `Get-Content logs\bot.log -Wait -Tail 30`. The PC has to be on and logged in.
 
-Only one copy can run at a time. A second one exits at once and says so.
-It won't keep restarting when the problem needs you (bad token, missing intent).
-The PC has to be on and logged in. For 24/7 uptime, run it on an always-on machine or host.
+**Updating on Windows:** run `.\stop-bot.ps1`, then `git pull` (or download the ZIP again and copy it over the old folder, keeping `.env` and `data`), run `npm install`, and start it again.
+
+**Windows-only errors:**
+
+| Message | Fix |
+|---|---|
+| `'npm' is not recognized` | Install Node.js, then open a **new** PowerShell window. |
+| Running scripts is disabled | Use `powershell -ExecutionPolicy Bypass -File .\script.ps1`, as in step 6. |
+
+Only one copy of the bot can run at a time on either system. A second one exits at once and says so.
 
 ## Commands (need Manage Server)
 
@@ -199,6 +231,24 @@ The PC has to be on and logged in. For 24/7 uptime, run it on an always-on machi
 | `/signals deletedlog [channel] [all_deletes]` | Where deleted messages are posted; `all_deletes` off = only what the bot's bans remove |
 | `/signals deleted user` | A member's saved deleted messages: the latest 5, plus a .txt with all of them. Works after they're banned. |
 | `/signals config` | Show settings |
+
+### Each signal on its own
+
+Unusual DM activity and Flagged as spammer each have their **own** action and their **own** length. Set them one at a time:
+
+```
+/signals action signal:Unusual DM activity action:Timeout length:12h
+/signals action signal:Flagged as spammer action:Ban forever
+```
+
+Changing one never changes the other. `/signals config` shows both, for example:
+
+```
+• Unusual DM activity: Timeout (12h)
+• Flagged as spammer: Ban forever
+```
+
+If one member has both flags, the stronger of the two actions is used.
 
 ## How it decides
 
