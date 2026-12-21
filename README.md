@@ -14,8 +14,9 @@ the Members page shows as flagged to confirm the bot really receives them.
 
 ## Install
 
-It takes about 10 minutes. You need a Windows PC that stays on (the bot runs
-while it's on), and Manage Server on the Discord server.
+It takes about 10 minutes. You need a PC or server that stays on (the bot runs
+while it's on), and Manage Server on the Discord server. The steps below are
+for Windows; for Linux, see [On Linux instead](#on-linux-instead).
 
 ### 1. Install Node.js
 
@@ -106,6 +107,48 @@ hidden whenever you log in to Windows, with automatic restarts:
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\install-autostart.ps1
 ```
+
+### On Linux instead
+
+The bot itself runs the same on Linux. Only the `.ps1` scripts are Windows-only;
+on Linux, systemd does their job (start at boot, restart after a crash).
+
+1. Install Node.js 20.6 or newer. Many distros ship an older one, so check
+   `node --version`; if it's too old, use https://nodejs.org/en/download (for
+   example the NodeSource or nvm instructions there).
+2. Do steps 2 to 5 above (`git clone` and `cp .env.example .env`, then edit `.env`).
+3. In the folder, run `npm install`, then `npm start` once to check it logs in. Stop it with Ctrl+C.
+4. Create `/etc/systemd/system/signal-guard.service`. Change `User` and the two paths to yours, and use the path `which node` prints:
+
+   ```ini
+   [Unit]
+   Description=Signal Guard Discord bot
+   After=network-online.target
+   Wants=network-online.target
+
+   [Service]
+   User=youruser
+   WorkingDirectory=/home/youruser/Discord-Signal-Guard
+   ExecStart=/usr/bin/node --env-file=.env src/index.js
+   Restart=on-failure
+   RestartSec=15
+   # 78 = bad token, missing intent or already running: restarting won't help
+   RestartPreventExitStatus=78
+
+   [Install]
+   WantedBy=multi-user.target
+   ```
+
+5. Start it, and have it start at boot:
+
+   ```sh
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now signal-guard
+   ```
+
+6. Watch the log with `journalctl -u signal-guard -f`. Stop it with
+   `sudo systemctl stop signal-guard`. Update with `git pull`, `npm install`,
+   then `sudo systemctl restart signal-guard`.
 
 ### Updating
 
