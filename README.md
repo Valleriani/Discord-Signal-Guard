@@ -20,7 +20,7 @@ for Windows, see [On Windows instead](#on-windows-instead).
 
 ### 1. Install Node.js
 
-You need Node.js **20.6 or newer**. Check what you have:
+You need Node.js **20.12 or newer**. Check what you have:
 
 ```sh
 node --version
@@ -122,7 +122,7 @@ Wants=network-online.target
 [Service]
 User=youruser
 WorkingDirectory=/home/youruser/Discord-Signal-Guard
-ExecStart=/usr/bin/node --env-file=.env src/index.js
+ExecStart=/usr/bin/node src/index.js
 Restart=on-failure
 RestartSec=15
 # 78 = bad token, missing intent or already running: restarting won't help
@@ -164,7 +164,8 @@ Read the log first: `journalctl -u signal-guard -n 50`.
 
 | Message | Fix |
 |---|---|
-| `node: bad option: --env-file` | Node is older than 20.6. Update it (step 1). |
+| `No bot token found` | Create `.env` next to `package.json` with `DISCORD_TOKEN=your-token` (step 5). |
+| `process.loadEnvFile is not a function` | Node is older than 20.12. Update it (step 1). |
 | `An invalid token was provided` | Check `.env`: `DISCORD_TOKEN=` followed by the token, nothing else. Reset the token if unsure. |
 | `Used disallowed intents` | Turn on both intents in step 3 and save. |
 | `already running` | Another copy is running. Stop it (`sudo systemctl stop signal-guard`, or Ctrl+C in the other terminal). |
@@ -175,7 +176,7 @@ Read the log first: `journalctl -u signal-guard -n 50`.
 
 Steps 3, 4 and 7 above are the same on Windows. The rest:
 
-1. **Node.js**: download the **LTS** installer from https://nodejs.org and install it with the default options. Then open a **new** PowerShell window and check that `node --version` prints `v20.6.0` or higher.
+1. **Node.js**: download the **LTS** installer from https://nodejs.org and install it with the default options. Then open a **new** PowerShell window and check that `node --version` prints `v20.12.0` or higher.
 2. **Get it**: click **Code → Download ZIP** and extract it, for example to `Desktop\Signal Guard Bot`. Or run:
    ```powershell
    git clone https://github.com/Valleriani/Discord-Signal-Guard.git "$env:USERPROFILE\Desktop\Signal Guard Bot"

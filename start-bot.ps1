@@ -29,7 +29,7 @@ function Limit-BotLog {
 while ($true) {
     Limit-BotLog
     Write-BotLog 'starting bot'
-    cmd /c "node --env-file=.env `"$entry`" >> `"$log`" 2>&1"
+    cmd /c "node `"$entry`" >> `"$log`" 2>&1"
     $code = $LASTEXITCODE
     Write-BotLog "bot stopped (exit code $code)"
     if ($code -eq $DontRestart) {

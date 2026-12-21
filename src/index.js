@@ -6,11 +6,13 @@ import { onGuildPacket } from './alerts.js';
 import { startAutoScan } from './autoscan.js';
 import { startTempBanExpiry } from './tempbans.js';
 import { EXIT_DONT_RESTART, claimSingleInstance } from './lock.js';
+import { loadSettings } from './settings.js';
 import { forgetOld, remember, updateEdited } from './messagecache.js';
 import { onBulkDelete, onMessageDelete } from './deletedlog.js';
 
 addTimestampsToLogs();
 guardProcess();
+loadSettings();
 await claimSingleInstance();
 
 // The bot reads members over REST when it needs them, so it doesn't keep them.
