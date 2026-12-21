@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2b3a67"/>
+      <stop offset="1" stop-color="#151c33"/>
+    </linearGradient>
+    <linearGradient id="shield" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7f8cff"/>
+      <stop offset="1" stop-color="#4f5bd5"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background (Discord crops avatars to a circle, so fill the whole square) -->
+  <rect width="512" height="512" fill="url(#bg)"/>
+
+  <!-- Shield -->
+  <path d="M256 70 L398 122 V250 C398 342 336 410 256 446 C176 410 114 342 114 250 V122 Z"
+        fill="url(#shield)" stroke="#e8ebff" stroke-width="12" stroke-linejoin="round"/>
+
+  <!-- Person -->
+  <circle cx="232" cy="210" r="46" fill="#ffffff"/>
+  <path d="M152 352 C152 296 190 268 232 268 C274 268 312 296 312 352 Z" fill="#ffffff"/>
+
+  <!-- Warning badge -->
+  <path d="M318 262 L384 376 H252 Z" fill="#f04747" stroke="#151c33" stroke-width="10" stroke-linejoin="round"/>
+  <rect x="311" y="298" width="14" height="44" rx="7" fill="#ffffff"/>
+  <circle cx="318" cy="358" r="8" fill="#ffffff"/>
+</svg>
