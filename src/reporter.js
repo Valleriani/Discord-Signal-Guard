@@ -1,29 +1,34 @@
-// Posts to the log channel in batches: during a raid, 300 actions become a
-// handful of messages instead of 300 (which Discord would rate-limit for minutes).
+// Posts to log channels in batches: during a raid, 300 lines become a handful
+// of messages instead of 300 (which Discord would rate-limit for minutes).
 const FLUSH_MS = 2000;
 const MAX_MESSAGE = 1900;
 
-const queues = new Map();
+const queues = new Map(); // channelId → { guild, lines, timer }
 
+// Actions log: console plus the server's action log channel.
 export function report(guild, cfg, line) {
   console.log(`[${guild.name}] ${line}`);
-  if (!cfg.logChannelId) return;
-  const queue = queues.get(guild.id) ?? { lines: [], timer: null };
-  queues.set(guild.id, queue);
-  queue.lines.push(line);
-  queue.channelId = cfg.logChannelId;
-  if (!queue.timer) queue.timer = setTimeout(() => flush(guild, queue), FLUSH_MS);
+  postBatched(guild, cfg.logChannelId, line);
 }
 
-async function flush(guild, queue) {
+export function postBatched(guild, channelId, text) {
+  if (!channelId) return;
+  const queue = queues.get(channelId) ?? { guild, lines: [], timer: null };
+  queues.set(channelId, queue);
+  queue.lines.push(text);
+  if (!queue.timer) queue.timer = setTimeout(() => flush(channelId, queue), FLUSH_MS);
+}
+
+async function flush(channelId, queue) {
   queue.timer = null;
   const lines = queue.lines.splice(0);
-  const channel = await guild.channels.fetch(queue.channelId).catch(() => null);
+  const { guild } = queue;
+  const channel = await guild.channels.fetch(channelId).catch(() => null);
   if (!channel?.isTextBased()) return;
   for (const content of chunkLines(lines)) {
     await channel
       .send({ content, allowedMentions: { parse: [] } })
-      .catch((e) => console.warn(`[${guild.name}] log channel send failed: ${e.message}`));
+      .catch((e) => console.warn(`[${guild.name}] posting to log channel failed: ${e.message}`));
   }
 }
 
@@ -31,7 +36,7 @@ export function chunkLines(lines, max = MAX_MESSAGE) {
   const chunks = [];
   let current = '';
   for (const whole of lines) {
-    const line = whole.slice(0, max);
+    const line = whole.length > max ? `${whole.slice(0, max - 1)}…` : whole;
     if (current && current.length + line.length + 1 > max) {
       chunks.push(current);
       current = '';

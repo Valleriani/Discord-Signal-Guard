@@ -12,6 +12,10 @@ export const DEFAULTS = {
   deleteMessages: '1h',
   dryRun: true,
   logChannelId: null,
+  // Deleted messages: posted here if set; always saved for /signals deleted.
+  deletedLogChannelId: null,
+  // Log every deleted message, not only the ones the bot's bans remove.
+  logAllDeletes: true,
   autoScanMinutes: 5,
   whitelist: [],
 };

@@ -1,5 +1,6 @@
 // The /signals slash command: its definition and one handler per subcommand.
 import {
+  AttachmentBuilder,
   ChannelType,
   InteractionContextType,
   MessageFlags,
@@ -12,6 +13,7 @@ import { ACTIONS, ACTION_LABELS, MAX_DELETE_MS, MAX_TEMPBAN_MS, MAX_TIMEOUT_MS, 
 import { formatDuration, parseDuration } from './duration.js';
 import { fetchFlagged, fetchRawMember } from './members.js';
 import { sweepGuild } from './handler.js';
+import { formatEntry, readDeletedFor } from './deletedlog.js';
 
 const SIGNAL_CHOICES = Object.entries(SIGNALS).map(([value, s]) => ({ name: s.label, value }));
 const ACTION_CHOICES = ACTIONS.map((value) => ({ name: ACTION_LABELS[value], value }));
@@ -73,6 +75,19 @@ export const signalsCommand = new SlashCommandBuilder()
         o.setName('mode').setDescription('Add or remove').setRequired(true).addChoices({ name: 'Add', value: 'add' }, { name: 'Remove', value: 'remove' }),
       ),
   )
+  .addSubcommand((s) =>
+    s
+      .setName('deletedlog')
+      .setDescription('Where deleted messages are posted (leave channel empty to only save them)')
+      .addChannelOption((o) => o.setName('channel').setDescription('Deleted-message log channel').addChannelTypes(ChannelType.GuildText))
+      .addBooleanOption((o) => o.setName('all_deletes').setDescription('Log every deleted message (on), or only what the bot\'s bans remove (off)')),
+  )
+  .addSubcommand((s) =>
+    s
+      .setName('deleted')
+      .setDescription('Show a member\'s deleted messages the bot saved')
+      .addUserOption((o) => o.setName('user').setDescription('Member (works after they are banned too)').setRequired(true)),
+  )
   .addSubcommand((s) => s.setName('config').setDescription('Show the current settings'));
 
 const HANDLERS = {
@@ -85,6 +100,8 @@ const HANDLERS = {
   logchannel: setLogChannel,
   autoscan: setAutoScan,
   whitelist: editWhitelist,
+  deletedlog: setDeletedLog,
+  deleted: showDeleted,
   config: showConfig,
 };
 
@@ -219,6 +236,52 @@ function editWhitelist(interaction) {
   return reply(interaction, `${user.username} ${add ? 'added to' : 'removed from'} the whitelist.`);
 }
 
+function setDeletedLog(interaction) {
+  const channel = interaction.options.getChannel('channel');
+  const all = interaction.options.getBoolean('all_deletes');
+  const cfg = updateConfig(interaction.guildId, () => ({
+    deletedLogChannelId: channel?.id ?? null,
+    ...(all == null ? {} : { logAllDeletes: all }),
+  }));
+  return reply(interaction, deletedLogText(cfg));
+}
+
+function deletedLogText(cfg) {
+  const where = cfg.deletedLogChannelId ? `posted to <#${cfg.deletedLogChannelId}>` : 'saved only (see /signals deleted)';
+  const what = cfg.logAllDeletes ? 'every deleted message' : 'only messages removed by the bot\'s bans';
+  return `Deleted messages: ${what}, ${where}.`;
+}
+
+const PREVIEW_ENTRIES = 5;
+
+async function showDeleted(interaction) {
+  const user = interaction.options.getUser('user', true);
+  const entries = readDeletedFor(interaction.guildId, user.id);
+  if (entries.length === 0) return reply(interaction, `No deleted messages saved for ${user.username}.`);
+  const preview = entries.slice(-PREVIEW_ENTRIES).map((e) => formatEntry(e, e.how)).join('\n');
+  const file = new AttachmentBuilder(Buffer.from(deletedAsText(interaction.guild, entries), 'utf8'), {
+    name: `deleted-${user.username}.txt`,
+  });
+  const head = `**${entries.length} deleted message(s) saved for ${user.username}.** Latest ${Math.min(PREVIEW_ENTRIES, entries.length)} below, all of them in the file.\n`;
+  return interaction.reply({
+    content: clip(head + preview),
+    files: [file],
+    allowedMentions: { parse: [] },
+    flags: MessageFlags.Ephemeral,
+  });
+}
+
+function deletedAsText(guild, entries) {
+  return entries.map((e) => deletedEntryText(guild, e)).join('\n\n');
+}
+
+function deletedEntryText(guild, e) {
+  const channel = guild.channels.cache.get(e.channelId)?.name ?? e.channelId;
+  const files = e.attachments.length ? `\n[attachments: ${e.attachments.join(', ')}]` : '';
+  const edited = e.editedAt ? ' (edited)' : '';
+  return `[${new Date(e.at).toISOString()}] #${channel} · ${e.how}${edited}\n${e.content || '(no text)'}${files}`;
+}
+
 function showConfig(interaction) {
   const cfg = getConfig(interaction.guildId);
   const actions = Object.entries(SIGNALS).map(([key, s]) => `• ${s.label}: **${actionText(cfg, key)}**`);
@@ -229,6 +292,7 @@ function showConfig(interaction) {
     `Bans delete their last ${formatDuration(parseDuration(cfg.deleteMessages))} of messages`,
     `Log channel: ${cfg.logChannelId ? `<#${cfg.logChannelId}>` : 'none'}`,
     `Auto-scan: ${cfg.autoScanMinutes ? `every ${cfg.autoScanMinutes} min` : 'off'}`,
+    deletedLogText(cfg),
     `Whitelist: ${people}`,
   ].join('\n'));
 }

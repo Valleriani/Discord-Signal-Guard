@@ -1,6 +1,7 @@
 // What the bot can do to a flagged member, weakest to strongest.
 import { addTempBan, clearTempBan } from './tempbans.js';
 import { UNITS, formatDuration, parseDuration } from './duration.js';
+import { captureBeforeBan } from './deletedlog.js';
 
 export const ACTIONS = ['off', 'log', 'timeout', 'kick', 'tempban', 'ban'];
 
@@ -68,6 +69,8 @@ async function timeoutMember({ member, lengthMs, reason }) {
 
 async function banMember({ member, cfg, reason }) {
   const deleteMs = Math.min(parseDuration(cfg.deleteMessages) ?? 0, MAX_DELETE_MS);
+  // Save what the ban is about to delete, so it can be checked later.
+  captureBeforeBan(member.guild, member.id, deleteMs);
   await member.guild.bans.create(member.id, { reason, deleteMessageSeconds: Math.floor(deleteMs / 1000) });
 }
 

@@ -6,6 +6,8 @@ import { onGuildPacket } from './alerts.js';
 import { startAutoScan } from './autoscan.js';
 import { startTempBanExpiry } from './tempbans.js';
 import { EXIT_DONT_RESTART, claimSingleInstance } from './lock.js';
+import { forgetOld, remember, updateEdited } from './messagecache.js';
+import { onBulkDelete, onMessageDelete } from './deletedlog.js';
 
 addTimestampsToLogs();
 guardProcess();
@@ -31,8 +33,15 @@ const makeCache = Options.cacheWithLimits({
   GuildStickerManager: 0,
 });
 
+// GuildMessages + MessageContent feed the deleted-message log.
+// Message Content is a privileged intent: turn it on in the Developer Portal.
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers],
+  intents: [
+    GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildMembers,
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.MessageContent,
+  ],
   makeCache,
 });
 
@@ -45,6 +54,10 @@ const RAW_HANDLERS = {
   GUILD_MEMBER_ADD: (d) => onMemberPacket(d, 'join'),
   GUILD_MEMBER_UPDATE: (d) => onMemberPacket(d, 'member update'),
   GUILD_UPDATE: (d) => onGuildPacket(client, d),
+  MESSAGE_CREATE: remember,
+  MESSAGE_UPDATE: updateEdited,
+  MESSAGE_DELETE: (d) => onMessageDelete(client, d),
+  MESSAGE_DELETE_BULK: (d) => onBulkDelete(client, d),
 };
 
 client.once(Events.ClientReady, async (ready) => {
@@ -52,6 +65,7 @@ client.once(Events.ClientReady, async (ready) => {
   for (const guild of ready.guilds.cache.values()) await registerCommands(guild);
   startTempBanExpiry(client);
   startAutoScan(client);
+  setInterval(forgetOld, 60_000);
 });
 
 client.on(Events.GuildCreate, registerCommands);

@@ -16,7 +16,7 @@ the Members page shows as flagged to confirm the bot really receives them.
 
 1. Go to https://discord.com/developers/applications → **New Application** → **Bot**.
    - Copy the token.
-   - Turn on **Server Members Intent** (Privileged Gateway Intents).
+   - Turn on **Server Members Intent** and **Message Content Intent** (Privileged Gateway Intents).
 2. Invite the bot. Replace `CLIENT_ID` with the Application ID:
    ```
    https://discord.com/oauth2/authorize?client_id=CLIENT_ID&scope=bot+applications.commands&permissions=1099511630854
@@ -54,6 +54,8 @@ The PC has to be on and logged in. For 24/7 uptime, run it on an always-on machi
 | `/signals logchannel [channel]` | Where to post what it did |
 | `/signals autoscan minutes` | How often to check the whole list (0 = off) |
 | `/signals whitelist user mode` | Never act on this member |
+| `/signals deletedlog [channel] [all_deletes]` | Where deleted messages are posted; `all_deletes` off = only what the bot's bans remove |
+| `/signals deleted user` | A member's saved deleted messages: the latest 5, plus a .txt with all of them. Works after they're banned. |
 | `/signals config` | Show settings |
 
 ## How it decides
@@ -68,6 +70,24 @@ The PC has to be on and logged in. For 24/7 uptime, run it on an always-on machi
 **Starts safe:** both signals are set to *Log only*, and dry run is on. Nothing is kicked or banned until you change both.
 
 Settings live in `data/config.json`, per server. One copy of the bot watches every server it is in, each with its own settings.
+
+## Deleted-message log
+
+Discord only tells a bot *that* a message was deleted, not what it said. So the
+bot keeps a short memory of recent messages (last 24 h, at most 100,000) and,
+when one is deleted, posts it to the deleted-log channel:
+
+- **Before a ban deletes someone's messages**, the bot first saves the ones
+  inside the ban's delete window and marks them `removed by ban`. You can
+  always check what a banned member actually said.
+- **Any other deleted message** (spam-and-delete, people cleaning up) is logged
+  as `deleted`, unless you set `all_deletes` off.
+- Everything is also saved to `data/deleted/<server id>.jsonl`, so
+  `/signals deleted user` works with no channel set too.
+
+Limits: the bot only sees channels it can view, and only messages sent while it
+was running (the memory starts empty after a restart). It can't tell who
+deleted a message: the member themselves, a moderator, or another bot.
 
 ## Big servers
 
