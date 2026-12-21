@@ -12,21 +12,120 @@ ban for a time, or ban forever.
 Neither field is in Discord's official API docs. Run `/signals check` on someone
 the Members page shows as flagged to confirm the bot really receives them.
 
-## Setup
+## Install
 
-1. Go to https://discord.com/developers/applications → **New Application** → **Bot**.
-   - Copy the token.
-   - Turn on **Server Members Intent** and **Message Content Intent** (Privileged Gateway Intents).
-2. Invite the bot. Replace `CLIENT_ID` with the Application ID:
-   ```
-   https://discord.com/oauth2/authorize?client_id=CLIENT_ID&scope=bot+applications.commands&permissions=1099511630854
-   ```
-   This grants View Channels, Send Messages, Kick, Ban and Timeout (Moderate Members).
-3. In Server Settings → Roles, drag the bot's role **above** the roles of the people it should act on.
-4. Copy `.env.example` to `.env` and put the token in it.
-5. `npm install`, then `npm start` (Node 20.6 or newer) to try it in a window.
+It takes about 10 minutes. You need a Windows PC that stays on (the bot runs
+while it's on), and Manage Server on the Discord server.
 
-## Keep it running
+### 1. Install Node.js
+
+Download the **LTS** version from https://nodejs.org and install it with the
+default options. To check, open a **new** PowerShell window and run:
+
+```powershell
+node --version
+```
+
+It should print `v20.6.0` or higher.
+
+### 2. Get Signal Guard
+
+Either click **Code → Download ZIP** at the top of this page and extract it
+somewhere, such as `Desktop\Signal Guard Bot`, or use git:
+
+```powershell
+git clone https://github.com/Valleriani/Discord-Signal-Guard.git "$env:USERPROFILE\Desktop\Signal Guard Bot"
+```
+
+### 3. Create the bot in Discord
+
+1. Go to https://discord.com/developers/applications and click **New Application**. Give it a name, such as "Signal Guard".
+2. **General Information**: copy the **Application ID** (you need it in step 4). You can set `assets\icon.png` as the App Icon here.
+3. **Bot**:
+   - Click **Reset Token** and copy the token. Keep it private: anyone with it controls your bot.
+   - Under **Privileged Gateway Intents**, turn on **Server Members Intent** and **Message Content Intent**, then **Save Changes**.
+   - You can upload `assets\icon.png` as the bot's avatar here.
+
+### 4. Invite it to your server
+
+Paste this into your browser, with your Application ID in place of `CLIENT_ID`,
+then pick your server:
+
+```
+https://discord.com/oauth2/authorize?client_id=CLIENT_ID&scope=bot+applications.commands&permissions=1099511630854
+```
+
+This gives it View Channels, Send Messages, Kick Members, Ban Members and
+Timeout Members. Then go to **Server Settings → Roles** and drag the bot's role
+**above** the roles of the members it should act on. Discord won't let a bot
+act on anyone with a role higher than its own.
+
+### 5. Add your token
+
+In the Signal Guard folder, copy `.env.example` to a new file named `.env`,
+open it in Notepad, and paste your token after the `=`:
+
+```
+DISCORD_TOKEN=your-token-here
+```
+
+No quotes, no spaces. Never share or upload this file (it is already left out of git).
+
+### 6. Install and start it
+
+Open PowerShell in the folder: in File Explorer, click the address bar, type
+`powershell` and press Enter. Then:
+
+```powershell
+npm install
+```
+
+```powershell
+npm start
+```
+
+It's working when you see `Logged in as ...` and `/signals registered`.
+Press **Ctrl+C** to stop it.
+
+### 7. Try it safely
+
+It starts in dry run with every signal on *Log only*, so it won't touch anyone yet. In your server:
+
+1. `/signals logchannel channel:#mod-log` and `/signals deletedlog channel:#deleted-log` to set where it posts.
+2. `/signals list` to see who's flagged right now.
+3. `/signals check user:@someone` on a member the Members page shows as flagged, to confirm the bot can see the flag.
+4. `/signals action` to choose what happens for each signal, for example `signal:Flagged as spammer action:Ban for a time length:7d`.
+5. `/signals sweep` to see what it *would* do.
+6. When you're happy with that, `/signals dryrun enabled:False`.
+
+### 8. Keep it running (optional)
+
+Stop the `npm start` window first (Ctrl+C). Then run this once to start it
+hidden whenever you log in to Windows, with automatic restarts:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install-autostart.ps1
+```
+
+### Updating
+
+Stop the bot (`.\stop-bot.ps1`), then either download the ZIP again and copy it
+over the old folder (keep your `.env` and `data` folder), or run `git pull`.
+Run `npm install` again, then start it.
+
+### If it won't start
+
+| Message | Fix |
+|---|---|
+| `'npm' is not recognized` | Install Node.js (step 1), then open a **new** PowerShell window. |
+| `An invalid token was provided` | Check `.env`: `DISCORD_TOKEN=` followed by the token, nothing else. Reset the token if unsure. |
+| `Used disallowed intents` | Turn on both intents in step 3 and save. |
+| `already running` | Another copy is running. Run `.\stop-bot.ps1` first. |
+| `/signals` doesn't show up | Re-invite with the link in step 4 (it needs the `applications.commands` scope), then restart Discord. |
+| `skipped: the bot can't ...` in the log | Move the bot's role higher (step 4). |
+| Running scripts is disabled | Use `powershell -ExecutionPolicy Bypass -File .\script.ps1`, as in step 8. |
+
+## Scripts
 
 | Script | What it does |
 |---|---|
