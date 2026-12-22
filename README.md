@@ -83,6 +83,10 @@ DISCORD_TOKEN=your-token-here
 
 Never share or upload this file (it is already left out of git).
 
+On its first start the bot adds a second line, `DATA_KEY=...`. That key encrypts
+everything it saves in `data/`. **Keep a copy of `.env` somewhere safe:** without
+the key, the saved settings and deleted messages can't be read.
+
 ### 6. Install and try it
 
 ```sh
@@ -156,7 +160,7 @@ npm install
 sudo systemctl restart signal-guard
 ```
 
-Your `.env` and `data/` folder (settings, temp bans, deleted messages) are kept.
+Your `.env` (token and data key) and `data/` folder (settings, temp bans, deleted messages) are kept.
 
 ### If it won't start
 
@@ -167,6 +171,8 @@ Read the log first: `journalctl -u signal-guard -n 50`.
 | `No bot token found` | Create `.env` next to `package.json` with `DISCORD_TOKEN=your-token` (step 5). |
 | `process.loadEnvFile is not a function` | Node is older than 20.12. Update it (step 1). |
 | `An invalid token was provided` | Check `.env`: `DISCORD_TOKEN=` followed by the token, nothing else. Reset the token if unsure. |
+| `can't be decrypted with the DATA_KEY` | The `DATA_KEY` line in `.env` isn't the one that saved `data/`. Put back the original `.env`. Nothing was changed. |
+| `DATA_KEY ... must be 64 hex characters` | The key line got damaged. Put back the original. |
 | `Used disallowed intents` | Turn on both intents in step 3 and save. |
 | `already running` | Another copy is running. Stop it (`sudo systemctl stop signal-guard`, or Ctrl+C in the other terminal). |
 | `/signals` doesn't show up | Re-invite with the link in step 4 (it needs the `applications.commands` scope), then restart Discord. |
@@ -182,7 +188,7 @@ Steps 3, 4 and 7 above are the same on Windows. The rest:
    git clone https://github.com/Valleriani/Discord-Signal-Guard.git "$env:USERPROFILE\Desktop\Signal Guard Bot"
    ```
 3. **Create the bot and invite it**: steps 3 and 4 above.
-4. **Token**: copy `.env.example` to a new file named `.env`, open it in Notepad, and put your token after `DISCORD_TOKEN=`.
+4. **Token**: copy `.env.example` to a new file named `.env`, open it in Notepad, and put your token after `DISCORD_TOKEN=`. On its first start the bot adds a `DATA_KEY=` line: keep a copy of `.env` (see step 5 above).
 5. **Install and try it**: open PowerShell in the folder (in File Explorer, click the address bar, type `powershell` and press Enter), then run:
    ```powershell
    npm install
@@ -198,7 +204,7 @@ Steps 3, 4 and 7 above are the same on Windows. The rest:
 
 | Script | What it does |
 |---|---|
-| `start-bot.ps1` | Runs the bot and restarts it 15 s after any crash. Logs to `logs\bot.log`. |
+| `start-bot.ps1` | Runs the bot and restarts it 15 s after any crash, and once a week so the log can rotate. Logs to `logs\bot.log`. |
 | `install-autostart.ps1` | Starts it hidden every time you log in to Windows, and right now. Run once. |
 | `stop-bot.ps1` | Stops the restart loop and the bot. |
 | `uninstall-autostart.ps1` | Stops it and removes start-at-login. |
@@ -223,7 +229,7 @@ Only one copy of the bot can run at a time on either system. A second one exits 
 | `/signals list` | Who is flagged right now |
 | `/signals sweep` | Apply your actions to everyone flagged right now |
 | `/signals check user` | The raw fields the bot sees for one member |
-| `/signals action signal action [length]` | Set what happens for a signal. **Action** is one of: *Ignore*, *Log only*, *Timeout*, *Kick*, *Ban for a time*, *Ban forever* (permanent: never lifted). **Length** is only for *Timeout* (max 28d) and *Ban for a time* (max 365d): `30m`, `12h`, `3d`, `2w`, `1d12h` |
+| `/signals action signal action [length]` | Set what happens for a signal. **Action** is one of: *Ignore*, *Log only*, *Timeout*, *Kick*, *Ban for a time*, *Ban forever* (permanent: never lifted). **Length** is only for *Timeout* (max 28d) and *Ban for a time* (max 30d): `30m`, `12h`, `3d`, `2w`, `1d12h` |
 | `/signals deletehistory length` | How much of their recent messages a ban deletes (`0` to `7d`) |
 | `/signals dryrun enabled` | On: only report what it would do |
 | `/signals logchannel [channel]` | Where to post what it did |
@@ -258,7 +264,7 @@ If one member has both flags, the stronger of the two actions is used.
 - If someone has both signals, the stronger action wins (ban > ban for a time > kick > timeout > log). If both chose the same timed action, the longer length wins.
 - It never acts on bots, the owner, whitelisted members, or anyone with Manage Server.
 - The auto-scan handles each member once per signal and action, so it doesn't spam the log. `/signals sweep` always runs again.
-- Temp bans are kept in `data/tempbans.json` and lifted within a minute of expiring, including after a restart.
+- Temp bans are kept in `data/tempbans.json` (encrypted) and lifted within a minute of expiring, including after a restart.
 
 **Starts safe:** both signals are set to *Log only*, and dry run is on. Nothing is kicked or banned until you change both.
 
@@ -275,12 +281,38 @@ when one is deleted, posts it to the deleted-log channel:
   always check what a banned member actually said.
 - **Any other deleted message** (spam-and-delete, people cleaning up) is logged
   as `deleted`, unless you set `all_deletes` off.
-- Everything is also saved to `data/deleted/<server id>.jsonl`, so
-  `/signals deleted user` works with no channel set too.
+- Everything is also saved, encrypted, to `data/deleted/<server id>.jsonl` for
+  30 days, so `/signals deleted user` works with no channel set too.
 
 Limits: the bot only sees channels it can view, and only messages sent while it
 was running (the memory starts empty after a restart). It can't tell who
 deleted a message: the member themselves, a moderator, or another bot.
+
+## Your data
+
+What the bot keeps, and for how long:
+
+| What | Where | Kept |
+|---|---|---|
+| Recent messages, so deletes can be logged | memory only | 24 hours, at most 100,000 |
+| Deleted messages | `data/deleted/` | 30 days, then removed |
+| Temp bans (server, member, end time) | `data/tempbans.json` | until lifted, 30 days at most |
+| Settings per server (actions, channels, whitelist) | `data/config.json` | until you change them |
+| Log (members acted on, errors) | `logs\` on Windows, the journal on Linux | 30 days at most on Windows; see below for Linux |
+
+- **Encrypted at rest.** Everything in `data/` is encrypted with AES-256-GCM
+  using the `DATA_KEY` in `.env`. Files saved by an older version are
+  encrypted the next time the bot starts.
+- **30 days.** Deleted messages older than 30 days are removed every hour and
+  never shown. Temp bans can't be longer than 30 days.
+- **Logs on Windows.** `start-bot.ps1` restarts the bot once a week, which takes
+  about 15 seconds, so `logs\bot.log` can rotate. Nothing in `logs\` is older
+  than 30 days.
+- **Logs on Linux** go to the system journal, which keeps them by its own rules.
+  To keep 30 days at most, set `MaxRetentionSec=30day` in
+  `/etc/systemd/journald.conf` and run `sudo systemctl restart systemd-journald`.
+- **Removing someone's data now.** Stop the bot and delete `data/deleted/`
+  (all saved deleted messages), or wait for the 30 days to pass.
 
 ## Big servers
 
@@ -289,7 +321,7 @@ Built for servers with tens of thousands of members (the tests page through a si
 - **Memory stays flat.** The member list is read 1,000 at a time and each page is dropped after it is checked. discord.js's member and user caches are capped at 200, so member-update events never pile up.
 - **Scans don't overlap.** One sweep per server at a time; an auto-scan, a DM-spam alert and `/signals sweep` can't stack. A 56k server is 57 requests, roughly a minute.
 - **Raids don't flood the log channel.** Log lines are batched every 2 s into as few messages as fit.
-- **Crash-safe files.** Settings and temp bans are written to a temp file and swapped in. A damaged file is set aside (`*.broken-<time>`) and the bot keeps running.
+- **Crash-safe files.** Settings and temp bans are encrypted, written to a temp file and swapped in. A damaged file is set aside (`*.broken-<time>`) and the bot keeps running.
 - **Rate limits** longer than 5 s are written to the log so you can see them.
 
 ## Tests

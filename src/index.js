@@ -6,13 +6,11 @@ import { onGuildPacket } from './alerts.js';
 import { startAutoScan } from './autoscan.js';
 import { startTempBanExpiry } from './tempbans.js';
 import { EXIT_DONT_RESTART, claimSingleInstance } from './lock.js';
-import { loadSettings } from './settings.js';
 import { forgetOld, remember, updateEdited } from './messagecache.js';
-import { onBulkDelete, onMessageDelete } from './deletedlog.js';
+import { onBulkDelete, onMessageDelete, pruneDeletedLog } from './deletedlog.js';
 
 addTimestampsToLogs();
 guardProcess();
-loadSettings();
 await claimSingleInstance();
 
 // The bot reads members over REST when it needs them, so it doesn't keep them.
@@ -68,7 +66,22 @@ client.once(Events.ClientReady, async (ready) => {
   startTempBanExpiry(client);
   startAutoScan(client);
   setInterval(forgetOld, 60_000);
+  pruneDeletedLog();
+  setInterval(pruneDeletedLog, 60 * 60_000);
+  planRestart();
 });
+
+// start-bot.ps1 sets SG_RESTART_DAYS so the bot restarts now and then and its
+// log can rotate (the log can't be moved while the bot is writing to it).
+// Without the variable (npm start, systemd) the bot never restarts itself.
+function planRestart() {
+  const days = Number(process.env.SG_RESTART_DAYS);
+  if (!(days > 0)) return;
+  setTimeout(() => {
+    console.log(`Planned restart after ${days} days, so old log lines can be cleared.`);
+    client.destroy().finally(() => process.exit(0));
+  }, days * 24 * 60 * 60_000).unref();
+}
 
 client.on(Events.GuildCreate, registerCommands);
 client.on(Events.Error, (e) => console.error('Discord client error:', e));

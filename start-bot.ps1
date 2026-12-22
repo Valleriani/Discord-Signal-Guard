@@ -11,6 +11,10 @@ $log = Join-Path $logDir 'bot.log'
 $entry = Join-Path $PSScriptRoot 'src\start.js'
 $DontRestart = 78
 $MaxLogBytes = 10MB
+$RotateLogDays = 14
+$KeepLogDays = 30
+# Ask the bot to restart once a week (exit 0, back 15 s later) so the log can rotate.
+$env:SG_RESTART_DAYS = 7
 
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 
@@ -20,10 +24,24 @@ function Write-BotLog([string]$text) {
     Write-Host $line
 }
 
+# The log names members the bot acted on, so it is not kept long: bot.log moves
+# to bot.old.log at 10 MB or after 14 days, and bot.old.log is replaced by the
+# next one or deleted after 30 days. Nothing in logs\ is older than 30 days.
 function Limit-BotLog {
+    $old = Join-Path $logDir 'bot.old.log'
+    if ((Test-Path -LiteralPath $old) -and (Get-Item -LiteralPath $old).LastWriteTime -lt (Get-Date).AddDays(-$KeepLogDays)) {
+        Remove-Item -LiteralPath $old -Force
+    }
     if (-not (Test-Path -LiteralPath $log)) { return }
-    if ((Get-Item -LiteralPath $log).Length -lt $MaxLogBytes) { return }
-    Move-Item -LiteralPath $log -Destination (Join-Path $logDir 'bot.old.log') -Force
+    if (-not (Test-LogDue)) { return }
+    Move-Item -LiteralPath $log -Destination $old -Force
+}
+
+function Test-LogDue {
+    if ((Get-Item -LiteralPath $log).Length -ge $MaxLogBytes) { return $true }
+    $first = Get-Content -LiteralPath $log -TotalCount 1
+    if ($first -notmatch '^==== (\d{4}-\d{2}-\d{2})') { return $true }
+    return [datetime]::ParseExact($Matches[1], 'yyyy-MM-dd', $null) -lt (Get-Date).AddDays(-$RotateLogDays)
 }
 
 # When the bot stops, show its last lines here too, so the reason is on screen

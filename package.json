@@ -6,7 +6,7 @@
   "description": "Discord bot that acts on members Discord flags for unusual DM activity or as spammers",
   "scripts": {
     "start": "node src/start.js",
-    "test": "node --test \"test/**/*.test.js\""
+    "test": "node --import ./test/setup.js --test \"test/**/*.test.js\""
   },
   "engines": {
     "node": ">=20.12"

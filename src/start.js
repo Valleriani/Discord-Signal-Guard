@@ -14,4 +14,13 @@ if (tooOld) {
   process.exit(EXIT_DONT_RESTART);
 }
 
-import('./index.js');
+// Settings (token and data key) load before the bot's modules read data/.
+import('./settings.js')
+  .then(function (settings) {
+    settings.loadSettings();
+    return import('./index.js');
+  })
+  .catch(function (e) {
+    console.error('Could not start:', e);
+    process.exit(1);
+  });

@@ -20,7 +20,8 @@ export const TIMED_ACTIONS = new Set(['timeout', 'tempban']);
 // Discord's own limits.
 export const MAX_TIMEOUT_MS = 28 * UNITS.d;
 export const MAX_DELETE_MS = 7 * UNITS.d;
-export const MAX_TEMPBAN_MS = 365 * UNITS.d;
+// 30 days, so no saved data (data/tempbans.json) is kept longer than that.
+export const MAX_TEMPBAN_MS = 30 * UNITS.d;
 const FALLBACK_LENGTH_MS = UNITS.d;
 
 function strongest(actions) {
